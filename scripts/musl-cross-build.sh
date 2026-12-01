@@ -23,7 +23,10 @@ export RUST_OUTPUT_BINARY="$PROJECT_ROOT/target/$RUST_TARGET/release/$PROJECT_NA
 
 export MUSL_TARGET="$ARCH_TARGET-linux-musl"
 export MUSL_TARGET_CROSS="$MUSL_TARGET-cross"
-export MUSL_TOOLCHAIN_URL="https://musl.cc/$MUSL_TARGET_CROSS.tgz"
+MUSL_RELEASE_URL="https://github.com/musl-cc/musl.cc/releases/download/v0.0.1"
+MUSL_CHECKSUMS_SHA256="c370f03910051e694e08a8442242cbedb68d57b6d010c9c35eee9c2ffa8f8b3d"
+MUSL_ARCHIVE="$MUSL_TARGET_CROSS.tgz"
+export MUSL_TOOLCHAIN_URL="$MUSL_RELEASE_URL/$MUSL_ARCHIVE"
 export MUSL_TOOLCHAIN_DIR="$PROJECT_TOOLCHAINS/$MUSL_TARGET_CROSS"
 export MUSL_TOOLCHAIN_BIN="$MUSL_TOOLCHAIN_DIR/bin"
 export MUSL_TOOLCHAIN_STRIP="$MUSL_TOOLCHAIN_BIN/$MUSL_TARGET-strip"
@@ -49,20 +52,41 @@ if [ -d "$MUSL_TOOLCHAIN_DIR" ]; then
     echo "Toolchain '$MUSL_TARGET_CROSS' exists. Skipping download."
 else
     echo "Toolchain '$MUSL_TARGET_CROSS' does not exist."
+    mkdir -p "$PROJECT_TOOLCHAINS" || exit 1
+    download_dir=$(mktemp -d "$PROJECT_TOOLCHAINS/.download.XXXXXX") || exit 1
+    trap 'rm -rf -- "$download_dir"' EXIT
+
+    checksums="$download_dir/SHA512SUMS"
+    if ! curl -fsSL "$MUSL_RELEASE_URL/SHA512SUMS" -o "$checksums"; then
+        echo "Failed to download musl toolchain checksums." >&2
+        exit 1
+    fi
+    if ! printf '%s  %s\n' "$MUSL_CHECKSUMS_SHA256" "$checksums" | sha256sum -c - >/dev/null; then
+        echo "Invalid musl toolchain checksum file." >&2
+        exit 1
+    fi
+
+    checksum=$(awk -v archive="$MUSL_ARCHIVE" '$2 == archive { print $1; exit }' "$checksums")
+    if [ -z "$checksum" ]; then
+        echo "Checksum not found for '$MUSL_ARCHIVE'." >&2
+        exit 1
+    fi
+
+    archive="$download_dir/$MUSL_ARCHIVE"
     echo "Download: $MUSL_TOOLCHAIN_URL"
-    TMPFILE=$(mktemp)
-    curl -fsSL "$MUSL_TOOLCHAIN_URL" > "$TMPFILE"
-    if [ $? -ne 0 ]; then
-        echo "Failed: $MUSL_TOOLCHAIN_URL"
+    if ! curl -fsSL "$MUSL_TOOLCHAIN_URL" -o "$archive"; then
+        echo "Failed: $MUSL_TOOLCHAIN_URL" >&2
         exit 1
     fi
-    mkdir -p "$PROJECT_TOOLCHAINS"
-    tar -xvf "$TMPFILE" -C "$PROJECT_TOOLCHAINS"
-    if [ $? -ne 0 ]; then
-        echo "Failed to extract: $MUSL_TARGET_CROSS"
+    if ! printf '%s  %s\n' "$checksum" "$archive" | sha512sum -c - >/dev/null; then
+        echo "Invalid checksum for '$MUSL_ARCHIVE'." >&2
         exit 1
     fi
-    rm "$TMPFILE"
+    if ! tar -xvf "$archive" -C "$download_dir"; then
+        echo "Failed to extract: $MUSL_TARGET_CROSS" >&2
+        exit 1
+    fi
+    mv "$download_dir/$MUSL_TARGET_CROSS" "$MUSL_TOOLCHAIN_DIR" || exit 1
 fi
 
 rustup target add               "$RUST_TARGET"
