@@ -1,0 +1,6 @@
+services:
+  rqotdd:
+    build: .
+    ports:
+      - "17:17/tcp"
+      - "17:17/udp"

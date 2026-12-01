@@ -56,7 +56,7 @@ struct Arguments {
 
 #[tokio::main]
 async fn main() {
-    println!("Copyright (C) 2024 Joseph Chris, Mozilla Public License 2.0");
+    println!("{}", include_str!("../LICENSE_HEADER").trim_end());
     println!("rqotdd - Rust Quote of the Day (QOTD) Daemon");
     let args: Arguments = Arguments::parse();
     let addr_tcp: String = format!("{}:{}", args.host, args.port);

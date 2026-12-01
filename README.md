@@ -11,7 +11,7 @@ rqottd is written in Rust, and linked to MUSL: you can run it on any Linux distr
 | -------- | ------------ | --------- |
 | QotD TCP | 17           | ✅        |
 | QotD UDP | 17           | ✅        |
-| QotD SSL | 747          | ✅        |
+| QotD TLS | 787          | ✅        |
 
 | OS       | x86_64 | i686 | aaarch64 |
 | -------- | ------ | ---- | -------- |
@@ -65,5 +65,12 @@ The command will build the program for target:
 | macOS    | x86_64   | `dist/darwin-x86_64/rqotdd`       | `dist/rqotdd-darwin-x86_64.tar.zst`       |
 | macOS    | aaarch64 | `dist/darwin-aaarch64/rqotdd`     | `dist/rqotdd-darwin-aaarch64.tar.zst`     |
 
+## Docker
+
+`docker compose up --build` starts the server on TCP and UDP port 17 with the bundled quote database.
+To enable TLS, mount a PEM certificate and private key at `/ssl.crt` and `/ssl.key`,
+set the container command to `["--ssl-port", "787"]`, and publish TCP port 787.
+
 ## License
-The program is licensed under [Mozilla Public License 2.0](LICENSE).
+
+The program is licensed under the [MIT License](LICENSE).
